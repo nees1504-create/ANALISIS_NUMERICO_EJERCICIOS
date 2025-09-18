@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Problemas: Datación por C-14 y Ley de Enfriamiento de Newton</title>
+  <style>
+    :root{font-family: system-ui, -apple-system, Segoe UI, Roboto, 'Helvetica Neue', Arial; color:#222}
+    body{max-width:1000px;margin:26px auto;padding:20px;background:#fff;}
+    h1{font-size:1.6rem;margin-bottom:6px}
+    .card{border:1px solid #ddd;border-radius:8px;padding:16px;margin:14px 0;box-shadow:0 6px 18px rgba(0,0,0,0.03)}
+    label{display:block;margin:8px 0 4px;font-weight:600}
+    input[type='number'], input[type='text']{width:160px;padding:6px;border:1px solid #cfcfcf;border-radius:6px}
+    .row{display:flex;gap:12px;flex-wrap:wrap}
+    .col{flex:1 1 260px}
+    button{background:#0066cc;color:white;padding:8px 12px;border-radius:6px;border:0;cursor:pointer}
+    pre{background:#f7f7f7;padding:10px;border-radius:6px;white-space:pre-wrap}
+    .small{font-size:0.9rem;color:#555}
+    .result{font-weight:700;margin-top:10px}
+    footer{margin-top:22px;font-size:0.9rem;color:#666}
+  </style>
+</head>
+<body>
+  <h1>Calculadora: Datación por Carbono-14 y Ley de Enfriamiento de Newton</h1>
+  <p class="small">Esta página incluye dos secciones: 1) Datación por C-14 con cálculo de propagación de errores, y 2) Determinación del tiempo de muerte usando la ley de enfriamiento de Newton (con estimación de incertidumbre numérica).</p>
+
+  <!-- Sección Carbono-14 -->
+  <div class="card" id="c14-card">
+    <h2>Problema A — Datación por Carbono-14</h2>
+    <p class="small">Modelo: <code>f(t)=f0 * e^{k t}</code>, con k = -ln(2)/T<sub>1/2</sub>. Si r = f(t)/f0, entonces <code>t = -T_{1/2} * ln(r) / ln(2)</code>.</p>
+
+    <div class="row">
+      <div class="col">
+        <label>Fracción medida r (f(t)/f0)</label>
+        <input id="c14-r" type="number" step="0.0001" value="0.7745" />
+      </div>
+      <div class="col">
+        <label>Vida media T<sub>1/2</sub> (años)</label>
+        <input id="c14-T" type="number" step="1" value="5730" />
+      </div>
+      <div class="col">
+        <label>Incertidumbre en T<sub>1/2</sub> (σ_T, años)</label>
+        <input id="c14-sigT" type="number" step="0.1" value="40" />
+      </div>
+      <div class="col">
+        <label>Incertidumbre en r (σ_r)</label>
+        <input id="c14-sigr" type="number" step="0.0001" value="0.005" />
+      </div>
+    </div>
+
+    <div style="margin-top:12px">
+      <button onclick="computeC14()">Calcular edad y propagación del error</button>
+    </div>
+
+    <div id="c14-output" style="margin-top:12px"></div>
+  </div>
+
+  <!-- Sección Newton -->
+  <div class="card" id="newton-card">
+    <h2>Problema B — Ley de enfriamiento de Newton (determinación del tiempo de muerte)</h2>
+    <p class="small">Modelo: <code>T(t) = T_s + (T_0 - T_s) e^{-k t}</code>, t en horas. A partir de dos medidas sucesivas (separadas Δt horas) se puede estimar k y luego calcular cuánto tiempo ha pasado desde la muerte hasta la primera medida.</p>
+
+    <div class="row">
+      <div class="col">
+        <label>Temperatura de la sala T<sub>s</sub> (°F)</label>
+        <input id="n-ts" type="number" step="0.1" value="69" />
+      </div>
+      <div class="col">
+        <label>Temperatura medida en t (°F) — T1</label>
+        <input id="n-t1" type="number" step="0.1" value="79.5" />
+      </div>
+      <div class="col">
+        <label>Temperatura medida 1 hora después (°F) — T2</label>
+        <input id="n-t2" type="number" step="0.1" value="78.0" />
+      </div>
+      <div class="col">
+        <label>Temperatura corporal normal (T0) (°F)</label>
+        <input id="n-t0" type="number" step="0.1" value="98.6" />
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:8px">
+      <div class="col">
+        <label>Separación Δt entre mediciones (horas)</label>
+        <input id="n-dt" type="number" step="0.01" value="1" />
+      </div>
+      <div class="col">
+        <label>Incertidumbre en T1 (σ_T1)</label>
+        <input id="n-sig1" type="number" step="0.01" value="0.2" />
+      </div>
+      <div class="col">
+        <label>Incertidumbre en T2 (σ_T2)</label>
+        <input id="n-sig2" type="number" step="0.01" value="0.2" />
+      </div>
+      <div class="col">
+        <label>Incertidumbre en T_s (σ_Ts)</label>
+        <input id="n-sigts" type="number" step="0.01" value="0.5" />
+      </div>
+    </div>
+
+    <div style="margin-top:12px">
+      <button onclick="computeNewton()">Calcular tiempo de muerte y propagación (numérica)</button>
+    </div>
+
+    <div id="n-output" style="margin-top:12px"></div>
+  </div>
+
+  <footer>
+    <div class="small">Hecho: calculadora educativa. Los resultados dependen de las suposiciones y de las incertidumbres ingresadas.</div>
+  </footer>
+
+  <script>
+    function computeC14(){
+      const r = parseFloat(document.getElementById('c14-r').value);
+      const T = parseFloat(document.getElementById('c14-T').value);
+      const sigT = parseFloat(document.getElementById('c14-sigT').value);
+      const sigr = parseFloat(document.getElementById('c14-sigr').value);
+      if(!(r>0 && r<1)){alert('r debe estar entre 0 y 1'); return}
+
+      const ln2 = Math.log(2);
+      const t = - T * Math.log(r) / ln2;
+
+      // Derivadas analíticas
+      const dt_dr = - T / ln2 * (1.0 / r);
+      const dt_dT = - Math.log(r) / ln2;
+
+      const sigma_t = Math.sqrt( (dt_dr*sigr)**2 + (dt_dT*sigT)**2 );
+
+      const out = document.getElementById('c14-output');
+      out.innerHTML = `\n        <div class=\"small\">\n          <strong>Edad estimada:</strong> ${t.toFixed(2)} años<br>\n          <strong>Incertidumbre (propagación):</strong> ±${sigma_t.toFixed(2)} años<br>\n        </div>\n        <pre>Detalles:\n  ∂t/∂r = ${dt_dr.toFixed(4)}  (años por unidad de r)\n  ∂t/∂T = ${dt_dT.toFixed(6)}\n  Valores usados: r=${r}, T=${T}, σ_r=${sigr}, σ_T=${sigT}</pre>`;
+    }
+
+    // Para la ley de Newton: calculamos k a partir de T1 y T2 separados dt horas
+    // k = - (1/Δt) * ln((T2 - Ts)/(T1 - Ts))
+    // tiempo desde la muerte hasta la primera medición t_meas = -(1/k) * ln((T1 - Ts)/(T0 - Ts))
+    function computeNewton(){
+      const Ts = parseFloat(document.getElementById('n-ts').value);
+      const T1 = parseFloat(document.getElementById('n-t1').value);
+      const T2 = parseFloat(document.getElementById('n-t2').value);
+      const T0 = parseFloat(document.getElementById('n-t0').value);
+      const dt = parseFloat(document.getElementById('n-dt').value);
+      const sig1 = parseFloat(document.getElementById('n-sig1').value);
+      const sig2 = parseFloat(document.getElementById('n-sig2').value);
+      const sigTs = parseFloat(document.getElementById('n-sigts').value);
+
+      if(T1<=Ts || T2<=Ts){alert('Las temperaturas medidas deben ser mayores que la temperatura de la sala Ts para aplicar el modelo (en este ejemplo).'); return}
+      if(T0<=Ts){alert('T0 debe ser mayor que Ts'); return}
+
+      const ratio = (T2 - Ts) / (T1 - Ts);
+      if(ratio <= 0){alert('Razón inválida para el logaritmo. Revisa valores.'); return}
+
+      const k = - (1.0/dt) * Math.log(ratio); // en 1/horas
+      const t_meas = - (1.0/k) * Math.log( (T1 - Ts) / (T0 - Ts) ); // horas desde la muerte hasta T1
+
+      // Propagación de errores numérica (derivadas por diferencias centradas)
+      // Variables: T1, T2, Ts (puede incluir T0). Calculamos derivadas numéricas y combinamos varianzas.
+      function partial_numeric(func, vars, idx){
+        const h = Math.max(1e-6, Math.abs(vars[idx]) * 1e-6);
+        const vars_p = vars.slice(); vars_p[idx] += h;
+        const vars_m = vars.slice(); vars_m[idx] -= h;
+        return (func(...vars_p) - func(...vars_m)) / (2*h);
+      }
+
+      // función que devuelve t_meas dado (T1,T2,Ts,T0,dt)
+      function t_from_vars(T1v, T2v, Tsv, T0v){
+        const r = (T2v - Tsv)/(T1v - Tsv);
+        if(r <= 0) return NaN;
+        const kv = - (1.0/dt) * Math.log(r);
+        return - (1.0/kv) * Math.log( (T1v - Tsv) / (T0v - Tsv) );
+      }
+
+      const vars = [T1, T2, Ts, T0];
+      const dT1 = partial_numeric(t_from_vars, vars, 0);
+      const dT2 = partial_numeric(t_from_vars, vars, 1);
+      const dTs  = partial_numeric(t_from_vars, vars, 2);
+      const dT0  = partial_numeric(t_from_vars, vars, 3);
+
+      // varianzas
+      const sigma_t = Math.sqrt((dT1*sig1)**2 + (dT2*sig2)**2 + (dTs*sigTs)**2 );
+      
+      // Mostrar resultados
+      const out = document.getElementById('n-output');
+      out.innerHTML = `\n        <div class=\"small\">\n          <strong>Constante de enfriamiento k:</strong> ${k.toFixed(6)}  (1/h)\br\n          <strong>Tiempo desde la muerte hasta la primera medida:</strong> ${t_meas.toFixed(3)} horas = ${formatHM(t_meas)}\n          <br><strong>Incertidumbre estimada (propagación numérica):</strong> ±${sigma_t.toFixed(3)} horas\n        </div>
+        <pre>Detalles:\n  T_s=${Ts}, T1=${T1}, T2=${T2}, T0=${T0}, Δt=${dt} h\n  ∂t/∂T1 ≈ ${dT1.toFixed(4)}, ∂t/∂T2 ≈ ${dT2.toFixed(4)}, ∂t/∂Ts ≈ ${dTs.toFixed(4)}, ∂t/∂T0 ≈ ${dT0.toFixed(4)}\n  Incertidumbres usadas: σ_T1=${sig1}, σ_T2=${sig2}, σ_Ts=${sigTs}</pre>`;
+    }
+
+    function formatHM(hours){
+      if(!isFinite(hours) || isNaN(hours)) return '---';
+      const sign = hours<0?'-':'';
+      hours = Math.abs(hours);
+      const h = Math.floor(hours);
+      const m = Math.round((hours - h)*60);
+      return `${sign}${h} h ${m} min`;
+    }
+  </script>
+</body>
+</html>
